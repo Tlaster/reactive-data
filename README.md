@@ -153,6 +153,22 @@ assert_eq!(reader.try_recv(), Err(TryRecvError::Disconnected));
 Run `cargo test --locked` for the public API tests and these examples.
 CI also checks formatting, Clippy, documentation, packaging and Miri.
 
+### Publishing a release
+
+Update the version in `Cargo.toml`, run `cargo check` to refresh `Cargo.lock`,
+and commit both files to `main`. Choose one way to release the new version.
+
+- Run [Release](https://github.com/Tlaster/reactive-data/actions/workflows/release.yml)
+  on `main`. The default dry run checks authentication and packaging. Clear
+  `dry_run` to publish and create the matching Git tag.
+- Push a tag named `v<version>` at a commit on `main`. The version must match
+  `Cargo.toml`. Pushing the tag starts a real release.
+
+Both paths run the full CI suite first. The `crates-io` environment uses
+[trusted publishing](https://crates.io/docs/trusted-publishing) to obtain a
+short-lived token. After the upload succeeds, the workflow creates a GitHub
+release with generated notes. If only that step fails, rerun the failed job.
+
 ## License
 
 MIT
