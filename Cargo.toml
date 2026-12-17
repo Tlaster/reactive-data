@@ -1,0 +1,103 @@
+[package]
+name = "reactive-data"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+resolver = "3"
+description = "Observable state, caching, bidirectional paging, and shared reads without a runtime dependency"
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/Tlaster/reactive-data"
+documentation = "https://docs.rs/reactive-data"
+keywords = ["reactive", "stateflow", "cache", "pagination", "observable"]
+categories = ["concurrency", "data-structures", "asynchronous"]
+include = ["src/**", "tests/**", "LICENSE", "README.md", "Cargo.toml", "Cargo.lock"]
+publish = ["crates-io"]
+
+[lints.rust]
+warnings = { level = "forbid", priority = -1 }
+ambiguous_negative_literals = "forbid"
+elided_lifetimes_in_paths = "forbid"
+# Treat local overrides of forbidden lint groups as errors too.
+forbidden_lint_groups = "forbid"
+meta_variable_misuse = "forbid"
+missing_debug_implementations = "forbid"
+missing_docs = "forbid"
+redundant_imports = "forbid"
+redundant_lifetimes = "forbid"
+trivial_numeric_casts = "forbid"
+unreachable_pub = "forbid"
+unsafe_op_in_unsafe_fn = "forbid"
+unused_import_braces = "forbid"
+unused_lifetimes = "forbid"
+unused_macro_rules = "forbid"
+unused_qualifications = "forbid"
+
+[lints.rustdoc]
+all = { level = "forbid", priority = -1 }
+
+[lints.clippy]
+cargo = { level = "forbid", priority = -1 }
+complexity = { level = "forbid", priority = -1 }
+correctness = { level = "forbid", priority = -1 }
+pedantic = { level = "forbid", priority = -1 }
+perf = { level = "forbid", priority = -1 }
+style = { level = "forbid", priority = -1 }
+suspicious = { level = "forbid", priority = -1 }
+
+# The Microsoft Pragmatic Rust Guidelines and project lints are mandatory.
+# Fix violations in the code. Do not suppress or downgrade diagnostics.
+allow_attributes = "forbid"
+allow_attributes_without_reason = "forbid"
+as_pointer_underscore = "forbid"
+assertions_on_result_states = "forbid"
+cfg_not_test = "forbid"
+clone_on_ref_ptr = "forbid"
+dbg_macro = "forbid"
+debug_assert_with_mut_call = "forbid"
+deref_by_slicing = "forbid"
+disallowed_script_idents = "forbid"
+empty_drop = "forbid"
+empty_enum_variants_with_brackets = "forbid"
+empty_structs_with_brackets = "forbid"
+exit = "forbid"
+fn_to_numeric_cast_any = "forbid"
+future_not_send = "forbid"
+if_then_some_else_none = "forbid"
+infinite_loop = "forbid"
+literal_string_with_formatting_args = "forbid"
+lossy_float_literal = "forbid"
+map_err_ignore = "forbid"
+mem_forget = "forbid"
+multiple_unsafe_ops_per_block = "forbid"
+mutex_atomic = "forbid"
+needless_pass_by_ref_mut = "forbid"
+needless_raw_strings = "forbid"
+or_fun_call = "forbid"
+path_buf_push_overwrite = "forbid"
+print_stderr = "forbid"
+print_stdout = "forbid"
+rc_buffer = "forbid"
+rc_mutex = "forbid"
+read_zero_byte_vec = "forbid"
+redundant_clone = "forbid"
+redundant_type_annotations = "forbid"
+renamed_function_params = "forbid"
+rest_pat_in_fully_bound_structs = "forbid"
+semicolon_outside_block = "forbid"
+significant_drop_in_scrutinee = "forbid"
+str_to_string = "forbid"
+todo = "forbid"
+too_long_first_doc_paragraph = "forbid"
+trait_duplication_in_bounds = "forbid"
+try_err = "forbid"
+undocumented_unsafe_blocks = "forbid"
+unimplemented = "forbid"
+unnecessary_safety_comment = "forbid"
+unnecessary_safety_doc = "forbid"
+unneeded_field_pattern = "forbid"
+unused_peekable = "forbid"
+unused_result_ok = "forbid"
+unused_rounding = "forbid"
+unwrap_used = "forbid"
+use_self = "forbid"
