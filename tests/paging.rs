@@ -266,3 +266,52 @@ fn structural_edits_survive_reblocking_and_skip_shared_payloads() {
     assert_eq!(next.key_edits(&old, |v| v.0), Vec::new());
     assert_eq!(old[0], (1, 0));
 }
+
+#[test]
+fn a_reprojection_replaces_equivalent_targets_without_reviving_old_work() {
+    use reactive_data::{Edge, PageIntent, PagingReceiver, PagingState, Status};
+    use std::sync::Arc;
+
+    struct Owner;
+    impl PagingReceiver<u32> for Owner {
+        fn dispatch(&self, _: &PagingState<u32>, intent: PageIntent) -> bool {
+            matches!(intent, PageIntent::Read)
+        }
+    }
+    let reader: Arc<dyn PagingReceiver<u32>> = Arc::new(Owner);
+    let items = PagingItems::new();
+    items.connect(Arc::downgrade(&reader));
+    items.replace(vec![2], true, true);
+    let mut values = items.state().subscribe();
+    let initial = values.try_next().expect("first result");
+    let left = items.begin_edge(Edge::Prepend).expect("left edge");
+    let right = items.begin_edge(Edge::Append).expect("right edge");
+    let refresh = items.begin();
+    assert!(items.reproject(vec![2], true, true, Status::Ready));
+    let equivalent = items.state().value();
+    assert!(values.try_next().is_none());
+    assert!(!initial.shares_scope(&equivalent));
+    assert!(initial.shares_display(&equivalent));
+    assert!(!items.extend(&left, vec![1], false));
+    assert!(!items.fail(&right));
+    assert!(!items.complete(&refresh, vec![0], false, false));
+    assert!(equivalent.send(PageIntent::Read));
+
+    items.update(vec![3], false, false);
+    assert!(items.state().value().shares_scope(&equivalent));
+    assert!(items.reproject(vec![2], true, true, Status::Ready));
+    let restored = items.state().value();
+    assert!(initial.shares_display(&restored));
+    assert!(!initial.shares_scope(&restored));
+    assert!(!equivalent.shares_scope(&restored));
+    assert_eq!(initial.peek(0), Some(&2));
+
+    let other = PagingItems::new();
+    other.connect(Arc::downgrade(&reader));
+    assert!(!other.state().value().shares_display(&restored));
+    items.retire();
+    assert!(!items.state().value().shares_display(&restored));
+    items.close();
+    assert!(!items.reproject(vec![4], false, false, Status::Ready));
+    assert!(items.state().value().rows().is_empty());
+}

@@ -98,6 +98,19 @@ assert!(!entries.extend(&pending, vec![0], false));
 whether a visible index is near a loadable edge. The application owns cursors,
 retries, and any permission checks in a `PagingReceiver`.
 
+### Change the query within a display
+
+For a bound list, call `reproject` with the verified new result when a group
+expands or collapses within the same display and grant. It cancels the old
+loads and replaces the interaction target even when the rows compare equal.
+Use `shares_display` to compare already displayed cells and `shares_scope`
+to check query identity. The receiver must still authorize each request
+against the current page. Retire the old display when the grant changes.
+
+Value subscribers skip equivalent results. Interactive readers can observe
+the new target with `wait_for_replacement`. An unbound page shares neither
+identity with any other page.
+
 ### Compare immutable batches
 
 `Rows` shares unchanged data blocks. `key_edits` compares **unique stable

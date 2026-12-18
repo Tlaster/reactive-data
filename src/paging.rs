@@ -41,10 +41,27 @@ pub enum Edge {
     /// Load following rows.
     Append,
 }
+// The outer allocation identifies one query. Only reprojecting preserves
+// the inner display identity. Neither keeps the application receiver alive.
+#[derive(Debug)]
+struct Route<T> {
+    owner: Weak<dyn PagingReceiver<T>>,
+    display: Arc<()>,
+}
+
+impl<T> Route<T> {
+    fn new(owner: Weak<dyn PagingReceiver<T>>) -> Arc<Self> {
+        Arc::new(Self {
+            owner,
+            display: Arc::new(()),
+        })
+    }
+}
+
 /// An immutable loaded list and its three independent load states.
 #[derive(Debug, Clone)]
 pub struct PagingState<T> {
-    route: Option<Arc<Weak<dyn PagingReceiver<T>>>>,
+    route: Option<Arc<Route<T>>>,
     rows: Arc<Rows<T>>,
     /// Whether preceding rows may exist.
     pub before: bool,
@@ -86,7 +103,7 @@ impl<T> PagingState<T> {
     #[must_use]
     pub fn empty_for(owner: Weak<dyn PagingReceiver<T>>) -> Self {
         Self {
-            route: Some(Arc::new(owner)),
+            route: Some(Route::new(owner)),
             ..Self::default()
         }
     }
@@ -120,12 +137,21 @@ impl<T> PagingState<T> {
     pub fn shares_scope(&self, prior: &Self) -> bool {
         matches!((&self.route,&prior.route),(Some(a),Some(b)) if Arc::ptr_eq(a,b))
     }
+    /// Checks whether two bound pages belong to the same display.
+    ///
+    /// This permits comparing previously displayed cells only after checking
+    /// the current grant. It cannot authorize reading or acting on either page.
+    /// A [reprojection](PagingItems::reproject) preserves this relation.
+    #[must_use]
+    pub fn shares_display(&self, prior: &Self) -> bool {
+        matches!((&self.route, &prior.route), (Some(a), Some(b)) if Arc::ptr_eq(&a.display, &b.display))
+    }
     /// Submit a hint or check a transfer without reading a newer page.
     #[must_use]
     pub fn send(&self, intent: PageIntent) -> bool {
         self.route
             .as_ref()
-            .and_then(|owner| owner.upgrade())
+            .and_then(|route| route.owner.upgrade())
             .is_some_and(|port| port.dispatch(self, intent))
     }
     /// Pure access. No source request is triggered.
@@ -208,21 +234,60 @@ impl<T> PagingItems<T> {
     }
     /// Bind at construction, before publishing to the first consumer.
     pub fn connect(&self, owner: Weak<dyn PagingReceiver<T>>) {
-        self.current.retarget(|old| {
+        self.current.retarget_with(self.lock(), |old| {
             Arc::new(PagingState {
-                route: Some(Arc::new(owner)),
+                route: Some(Route::new(owner)),
                 ..old.with_status(old.status)
             })
         });
     }
     /// Retire the old page without cloning any rows.
     pub fn retire(&self) {
-        self.current.retarget(|old| {
+        self.current.retarget_with(self.lock(), |old| {
             Arc::new(PagingState {
-                route: old.route.as_deref().cloned().map(Arc::new),
+                route: old
+                    .route
+                    .as_ref()
+                    .map(|r| Route::new(Weak::clone(&r.owner))),
                 ..old.with_status(old.status)
             })
         });
+    }
+    /// Installs a new query while preserving the current display.
+    ///
+    /// Use this for a presentation change within one authorized display, such
+    /// as expanding a group. Verify the target and grant before calling.
+    /// Retire the display with [`Self::retire`] when the grant or owner changes.
+    ///
+    /// Outstanding loads become stale. Bound pages receive a fresh query
+    /// identity even for equal rows. Ordinary subscriptions conflate equal
+    /// values. Use [`StateFlow::wait_for_replacement`] for interactive targets.
+    /// Returns false if the publisher has closed.
+    pub fn reproject(
+        &self,
+        rows: impl Into<Rows<T>>,
+        before: bool,
+        after: bool,
+        status: Status,
+    ) -> bool {
+        let rows = Arc::new(rows.into());
+        let mut requests = self.lock();
+        *requests = Requests::default();
+        self.current.retarget_with(requests, |old| {
+            Arc::new(PagingState {
+                route: old.route.as_ref().map(|route| {
+                    Arc::new(Route {
+                        owner: Weak::clone(&route.owner),
+                        display: Arc::clone(&route.display),
+                    })
+                }),
+                rows,
+                before,
+                after,
+                status,
+                ..PagingState::default()
+            })
+        })
     }
     /// Clears the authorized result and closes all observations.
     pub fn close(&self) {

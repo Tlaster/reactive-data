@@ -168,18 +168,30 @@ impl<T> MutableStateFlow<T> {
     /// Rotate the interactive object even when its display contents are equal.
     /// Keeps the exact supplied reference. A concurrent publication wins.
     pub fn retarget(&self, update: impl FnOnce(&T) -> Arc<T>) {
+        self.retarget_with((), update);
+    }
+
+    // Release the caller's load guard before waking arbitrary executors.
+    pub(crate) fn retarget_with(
+        &self,
+        guard: impl Sized,
+        update: impl FnOnce(&T) -> Arc<T>,
+    ) -> bool {
         let shared = &self.flow.shared;
         let prior = self.flow.value();
         let next = update(&prior);
         if Arc::ptr_eq(&next, &prior) {
-            return;
+            return false;
         }
         let mut state = shared.lock();
-        if !state.closed && Arc::ptr_eq(&prior, &state.value) {
-            state.value = next;
-            drop(state);
-            shared.notify();
+        if state.closed || !Arc::ptr_eq(&prior, &state.value) {
+            return false;
         }
+        state.value = next;
+        drop(state);
+        drop(guard);
+        shared.notify();
+        true
     }
 
     /// Ends delivery with a safe terminal value, replacing any buffered data
